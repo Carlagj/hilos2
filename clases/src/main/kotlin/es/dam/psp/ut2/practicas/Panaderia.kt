@@ -1,5 +1,6 @@
 package es.dam.psp.ut2.practicas
 
+import java.util.concurrent.ArrayBlockingQueue
 import kotlin.concurrent.thread
 
 /**
@@ -25,23 +26,42 @@ interface Mostrador {
 
 /** TODO a: implementación con synchronized + wait() / notifyAll() sobre una ArrayDeque. */
 class MostradorMonitor(private val capacidad: Int) : Mostrador {
+    private val cola = ArrayDeque<Barra>()
+    private val lock = Object()
+
     override fun poner(barra: Barra) {
-        TODO("Práctica 3.a")
+        synchronized(lock) {
+            while (cola.size >= capacidad) {
+                lock.wait()
+            }
+            cola.addLast(barra)
+            lock.notifyAll()
+        }
     }
 
     override fun sacar(): Barra {
-        TODO("Práctica 3.a")
+        synchronized(lock) {
+            while (cola.isEmpty()) {
+                lock.wait()
+            }
+            val barra = cola.removeFirst()
+            lock.notifyAll()
+            return barra
+        }
     }
 }
 
+
 /** TODO b: la misma clase usando una ArrayBlockingQueue (sin synchronized ni wait). */
 class MostradorCola(capacidad: Int) : Mostrador {
+    private val cola = ArrayBlockingQueue<Barra>(capacidad)
+
     override fun poner(barra: Barra) {
-        TODO("Práctica 3.b")
+        cola.put(barra)
     }
 
     override fun sacar(): Barra {
-        TODO("Práctica 3.b")
+        return cola.take()
     }
 }
 
@@ -64,18 +84,33 @@ fun simular(mostrador: Mostrador) {
     val clientes = List(CLIENTES) { c ->
         thread(name = "cliente-$c") {
             var compradas = 0
+            while (true){
+                val barra = mostrador.sacar()
+                if (barra == CERRADO) break
+                compradas++
+                Thread.sleep(100)
+            }
             // TODO c: sacar barras hasta recibir CERRADO; contar las compradas y dormir 100 ms por barra.
             println("cliente-$c ha comprado $compradas barras")
         }
     }
     hornos.forEach { it.join() }
+    repeat(CLIENTES) {
+        mostrador.poner(CERRADO)
+    }
     // TODO d: cuando los hornos terminan, poner una barra CERRADO por cada cliente.
     clientes.forEach { it.join() }
 }
 
 fun main() {
     println("== Con monitor (wait / notifyAll) ==")
-    simular(MostradorMonitor(5))
+    simular(MostradorMonitor(1))
     println("== Con ArrayBlockingQueue ==")
-    simular(MostradorCola(5))
+    simular(MostradorCola(1))
+
+    println("== Con monitor (wait / notifyAll) - 50 huecos ==")
+    simular(MostradorMonitor(50))
+    println("== Con ArrayBlockingQueue - 50 huecos ==")
+    simular(MostradorCola(50))
+
 }
