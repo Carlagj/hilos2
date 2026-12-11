@@ -43,8 +43,9 @@ class Meta {
 }
 
 class Corredor(nombre: String, private val meta: Meta) : Thread(nombre) {
+    @Volatile
     var metros = 0
-        private set                 // solo el propio corredor cambia sus metros; el juez los lee
+        private set
 
     override fun run() {
         try {
